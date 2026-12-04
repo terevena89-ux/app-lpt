@@ -25,7 +25,7 @@ import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur, lire
 
 // ---------- 1. Réglages de base et données ----------
 
-const VERSION = "v0.4.0";
+const VERSION = "v0.4.1";
 const NOM_APPLI = "app-lpt";   // nom du dossier dans Firestore et des fichiers Excel
 
 // Une astuce = { id, titre, texte, cat, lien, image, photo, favori, connue, vue, cree }
@@ -158,8 +158,10 @@ function effacerAstuces(ids) {
   }
 }
 
+let videHorsLigne = false;  // 1er lancement sans réseau : réglages pas encore reçus
 function sauverDonnees() {
   if (MODE_DEMO) { sauverDemo(); return; }
+  if (videHorsLigne) return;   // écraserait mes vrais réglages au retour du réseau
   setDoc(refDonnees(), { ...donnees, maj: serverTimestamp() }).catch(erreurEcriture);
 }
 
@@ -201,10 +203,19 @@ function demarrerFirebase() {
         // Première utilisation : on crée les données de départ.
         // Seulement si la réponse vient vraiment du serveur, sinon on risquerait
         // d'écraser mes vraies données en étant hors ligne.
-        if (snap.metadata.fromCache) return;
-        donnees = normaliserDonnees({});
-        sauverDonnees();
+        if (snap.metadata.fromCache) {
+          // Hors ligne et rien en mémoire : appli vide + bandeau, au lieu d'un écran blanc
+          if (chargeDonnees) return;
+          videHorsLigne = true; GardeFiche.horsLigne(true);
+          donnees = normaliserDonnees({});
+          chargeAstuces = true;   // les astuces arriveront avec le réseau
+        } else {
+          videHorsLigne = false; GardeFiche.horsLigne(false);
+          donnees = normaliserDonnees({});
+          sauverDonnees();
+        }
       } else {
+        if (videHorsLigne) { videHorsLigne = false; GardeFiche.horsLigne(false); }
         donnees = normaliserDonnees(snap.data());
         NotesIdees.maj(donnees.idees); // Réglages › Notes : un autre appareil a pu les changer
       }
@@ -218,7 +229,8 @@ function demarrerFirebase() {
       metaAstuces = snap.metadata; majSynchro();
       // Une copie locale vide au tout premier lancement ne veut pas dire « aucune astuce » :
       // on attend la réponse du serveur.
-      if (snap.empty && snap.metadata.fromCache && !chargeAstuces) return;
+      // (sauf hors ligne : on montre l'appli vide plutôt qu'un écran blanc)
+      if (snap.empty && snap.metadata.fromCache && !chargeAstuces && !videHorsLigne && navigator.onLine) return;
       astuces = new Map(snap.docs.map(d => [d.id, normaliserAstuce(d.id, d.data())]));
       chargeAstuces = true;
       verifierJour();
@@ -317,6 +329,16 @@ function fermerVoile() { $("voile").hidden = true; $("voile").innerHTML = ""; $(
 function router() {
   if (!MODE_DEMO && !uid) return; // pas encore connecté
   const h = decodeURIComponent(location.hash.slice(1));
+  // On quitte un formulaire modifié (retour, fond, croix…) : on remet son adresse et on demande
+  if (formEnCours && formEnCours.hash && !sortieForm && h !== formEnCours.adresse && photoForm() !== formEnCours.photo) {
+    history.pushState(null, "", formEnCours.hash);
+    GardeFiche.demander().then(r => {
+      if (r === "enregistrer") enregistrerFormulaire();
+      else if (r === "jeter") { sortieForm = true; history.back(); }
+    });
+    return;
+  }
+  sortieForm = false;
   menuOuvert = false;
   if (!h.startsWith("image=")) fermerVisionneuse();
   if (MODALES.includes(h)) {
@@ -511,8 +533,15 @@ function ouvrirFormulaire(a, adresse, prerempli = {}) {
   $("f-texte").textContent = brouillon.texte;
   $("voile").hidden = false;
   afficherOutils();
+  formEnCours.hash = location.hash;
+  formEnCours.photo = photoForm();
   if (!a) setTimeout(() => $("f-titre").focus(), 50);
 }
+// Empreinte du formulaire : sert à savoir si on a tapé ou changé quelque chose
+const photoForm = () => { const b = formEnCours.brouillon;
+  return GardeFiche.photo($("voile"), [$("f-titre").innerText, $("f-texte").innerText, b.cat, b.lien, b.image, b.photo]); };
+let sortieForm = false;   // « Ne pas enregistrer » choisi : on laisse partir
+
 // Nouvelle astuce ajoutée pendant qu'un filtre de catégorie est actif : on reprend cette catégorie
 const filtreCategorie = () => donnees.categories.some(c => c.id === filtre) ? filtre : "";
 

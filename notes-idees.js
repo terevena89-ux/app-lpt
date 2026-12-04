@@ -91,11 +91,14 @@
     bulle("Copié");
   }
 
+  let jeton = null;   // GardeFiche : la touche retour ferme les Notes (sauf appli qui le gère elle-même : GardeFiche.notesParAppli)
+  const gf = () => (window.GardeFiche && !GardeFiche.notesParAppli ? GardeFiche : null);
   function fermer() {
     if (!ecran) return;
     envoyer();
     ecran.remove();
     ecran = zone = enregistrer = null;
+    if (jeton) { GardeFiche.fermer(jeton); jeton = null; }
   }
 
   function ouvrir(texte, fonctionEnregistrer) {
@@ -117,6 +120,7 @@
       <textarea class="ni-texte" placeholder="Idées d'amélioration…" spellcheck="true"></textarea>`;
     zone = ecran.querySelector("textarea");
     zone.value = dernierEnvoye;
+    if (gf()) jeton = GardeFiche.ouvrir(() => { fermer(); return true; });
 
     ecran.querySelector('[data-ni="retour"]').addEventListener("click", fermer);
     ecran.querySelector('[data-ni="copier"]').addEventListener("click", copier);

@@ -79,52 +79,12 @@
   <div class="fenetre-c" role="dialog" aria-label="Réglages">
     <div class="fhd"><h2 class="titre">Réglages</h2>
       <button class="btn-icone" data-aller="accueil" aria-label="Fermer"><svg class="ic"><use href="icones/icones.svg#x"></use></svg></button></div>
-    <div class="sect">Compte</div>
-    <div class="groupe">
-      <div class="reg"><span id="compte-info" class="resume"></span>
-        <span class="synchro"><svg class="ic"><use href="icones/icones.svg#cloud-check"></use></svg><span class="synchro-texte">Synchronisé</span></span></div>
-      <button class="reg" id="btn-deconnexion"><span>Se déconnecter</span><svg class="ic"><use href="icones/icones.svg#logout"></use></svg></button>
-    </div>
-    <div class="sect">Apparence</div>
-    <div class="groupe">
-      <div class="reg"><span>Style</span>
-        <div id="choix-style" class="seg">
-          <button data-style-choix="journal">Journal</button>
-          <button data-style-choix="pioche">Pioche</button>
-        </div>
-      </div>
-      <button class="reg" data-aller="theme"><span>Thème</span><span class="val"><span id="theme-actuel"></span><svg class="ic"><use href="icones/icones.svg#chevron-right"></use></svg></span></button>
-      <div class="reg"><span>Animations</span>
-        <div id="choix-animations" class="seg">
-          <button data-anim-choix="completes">Complètes</button>
-          <button data-anim-choix="simples">Simples</button>
-        </div>
-      </div>
-      <button class="reg" data-aller="categories"><span>Catégories</span><span class="val"><span id="resume-categories" class="resume"></span><svg class="ic"><use href="icones/icones.svg#chevron-right"></use></svg></span></button>
-      <button class="reg" id="ouvrir-notes"><span>Notes</span><span class="val"><svg class="ic"><use href="icones/icones.svg#chevron-right"></use></svg></span></button>
-    </div>
-    <div class="sect">Excel</div>
-    <div class="deux">
-      <button class="btn" id="btn-export"><svg class="ic"><use href="icones/icones.svg#download"></use></svg>Exporter</button>
-      <button class="btn" id="btn-import"><svg class="ic"><use href="icones/icones.svg#upload"></use></svg>Importer</button>
+    <!-- Rempli par reglages-communs.js : sections de l'appli puis Affichage › Données › Compte › À propos -->
+    <div id="reglages-communs"></div>
+    <div hidden>
+      <div class="reg" id="bloc-synchro"><span>Synchro</span><span class="synchro"><svg class="ic"><use href="icones/icones.svg#cloud-check"></use></svg><span class="synchro-texte">Synchronisé</span></span></div>
+      <div id="compteur" class="compteur"></div>
       <input type="file" id="fichier-import" accept=".xlsx" hidden>
-    </div>
-    <!-- Compteur (nombre d'astuces, photos, poids) et « Tout effacer » : remplis par app.js -->
-    <div class="sect">Données</div>
-    <div id="compteur" class="groupe compteur"></div>
-    <button class="btn danger" id="btn-tout-effacer"><svg class="ic"><use href="icones/icones.svg#trash"></use></svg>Tout effacer</button>
-    <p class="version"><span id="version"></span></p>
-  </div>
-</section>
-
-<section id="ecran-theme" class="ecran modale" hidden>
-  <div class="fenetre-c" role="dialog" aria-label="Thème">
-    <button class="retour" data-aller="accueil">‹ Réglages</button>
-    <h2 class="titre">Thème</h2>
-    <div id="choix-theme" class="groupe">
-      <button class="reg" data-theme-choix="auto"><span>Auto</span><span class="radio"></span></button>
-      <button class="reg" data-theme-choix="clair"><span>Clair</span><span class="radio"></span></button>
-      <button class="reg" data-theme-choix="sombre"><span>Sombre</span><span class="radio"></span></button>
     </div>
   </div>
 </section>
@@ -156,6 +116,7 @@
 <script src="champs-mobile.js" defer></script>
 <script src="garde-fiche.js" defer></script>
 <script src="notes-idees.js" defer></script>
+<script src="reglages-communs.js" defer></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

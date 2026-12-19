@@ -1,5 +1,11 @@
 # LPT — journal des nouveautés
 
+## 0.4.2 — 2026-12-18
+- Réglages dans l’ordre commun à toutes mes applis : Astuces, puis Affichage › Données › Compte › À propos.
+- Astuces : nouvelle astuce du jour à minuit ou à 6 h, cacher les astuces « Je la connais » de la liste, images Petites (vignette) ou Grandes (toute la largeur de la fiche).
+- Données : compteur et « Tout effacer » rangés ici, rappel de sauvegarde Excel (Jamais / 2 sem. / 1 mois).
+- À propos : version, Nouveautés (ce journal), Réinitialiser cet appareil.
+
 ## 0.4.1 — 2026-12-04
 - Sans réseau : l’appli ne reste plus sur un écran blanc ou un chargement sans fin (copie de secours au bout de 3 s si le réseau est faible ; Firebase gardé d’une version à l’autre ; tout premier lancement hors ligne : appli vide + bandeau « Hors ligne »).
 - Quitter une fiche modifiée (retour, croix, toucher à côté) demande « Enregistrer / Ne pas enregistrer / Continuer à modifier ».

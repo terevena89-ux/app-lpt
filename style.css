@@ -256,6 +256,12 @@ input, textarea, select { font: inherit; color: inherit; }
 .fiche .actions .btn { flex: 1; min-height: 40px; font-size: 14px; }
 .vignette { flex: none; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 9px; overflow: hidden; background: var(--creux); }
 .vignette img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* Réglage Images : Grandes = image sur toute la largeur de la fiche */
+.image-grande { display: block; padding: 0; border: 0; border-radius: 9px; overflow: hidden; background: var(--creux); }
+.image-grande img { display: block; width: 100%; max-height: 40dvh; object-fit: cover; }
+#reglages-communs { display: flex; flex-direction: column; gap: 10px; }
+#reglages-communs .groupe .deux { padding: 8px; border-top: 1px solid var(--fin); }
+.compteur .reg { border-top: 1px solid var(--fin); }
 
 /* Visionneuse : image en plein écran, sur fond noir (pincer / double-toucher pour zoomer) */
 .visionneuse {
@@ -394,7 +400,7 @@ button.reg:active { background: var(--creux); }
 
 /* Petit panneau des listes déroulantes sur téléphone (module champs-mobile.js) :
    il reprend les couleurs de l'appli, et suit donc le thème clair / sombre. */
-.pm-voile, .ni-ecran { --pm-fond: var(--carte); --pm-texte: var(--texte); --pm-discret: var(--discret); --pm-trait: var(--fin); --pm-accent: var(--accent); --pm-champ: var(--creux); --pm-appui: var(--accent-doux); --pm-police: var(--police); }
+.pm-voile, .ni-ecran, .rc-zone, .rc-ecran, .rc-bulle { --pm-fond: var(--carte); --pm-texte: var(--texte); --pm-discret: var(--discret); --pm-trait: var(--fin); --pm-accent: var(--accent); --pm-champ: var(--creux); --pm-appui: var(--accent-doux); --pm-police: var(--police); --rc-fond: var(--fond); --rc-danger: var(--danger); }
 
 /* Titre de section : n'existe que dans le style Journal (voir plus bas) */
 .titre-section { display: none; }

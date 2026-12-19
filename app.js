@@ -25,7 +25,7 @@ import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur, lire
 
 // ---------- 1. Réglages de base et données ----------
 
-const VERSION = "v0.4.1";
+const VERSION = "v0.4.2";
 const NOM_APPLI = "app-lpt";   // nom du dossier dans Firestore et des fichiers Excel
 
 // Une astuce = { id, titre, texte, cat, lien, image, photo, favori, connue, vue, cree }
@@ -53,7 +53,7 @@ let donnees = { categories: structuredClone(CATEGORIES_DEPART), jour: null };
 // Réglages de ressenti, gardés sur CET appareil seulement (pas synchronisés)
 const CLE_REGLAGES = "lpt-reglages";
 // style : « journal » (onglets façon carnet, comme le thème Journal de Quoi faire) ou « pioche » (v0.2)
-let reglages = { theme: "auto", animations: "completes", style: "journal" };
+let reglages = { theme: "auto", animations: "completes", style: "journal", changement: "0", cacherConnues: false, images: "petite" };
 try { Object.assign(reglages, JSON.parse(localStorage.getItem(CLE_REGLAGES)) || {}); } catch (e) { /* valeurs par défaut */ }
 function changerReglage(nom, valeur) {
   reglages[nom] = valeur;
@@ -67,6 +67,8 @@ const icone = (nom, classe = "") => `<svg class="ic ${classe}"><use href="${PLAN
 const nouvelId = () => Math.random().toString(36).slice(2, 10);
 // Date du jour « AAAA-MM-JJ » (heure du téléphone)
 const aujourdhui = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+// Jour de l'astuce du jour : change à minuit, ou à 6 h (réglage « Nouvelle astuce »)
+const jourAstuce = () => { const d = new Date(Date.now() - (reglages.changement === "6" ? 6 * 36e5 : 0)); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 // Sans accents ni majuscules : « cafe » trouve « Café »
 const simplifier = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 // Protège le texte tapé avant de l'afficher (évite qu'un « < » casse la page)
@@ -123,6 +125,7 @@ function normaliserDonnees(d) {
 const MODE_DEMO = new URLSearchParams(location.search).has("demo");
 
 let db = null, auth = null, uid = null;
+let texteCompte = "";   // Réglages › Compte
 let chargeAstuces = false, chargeDonnees = false;  // les deux sont arrivés ?
 const refDonnees = () => doc(db, "users", uid, NOM_APPLI, "donnees");
 const refAstuce = id => doc(db, "users", uid, NOM_APPLI, "donnees", "astuces", id);
@@ -175,7 +178,7 @@ function demarrerDemo() {
     donnees = normaliserDonnees(d.donnees || {});
     astuces = new Map((d.astuces || []).map(a => [a.id, normaliserAstuce(a.id, a)]));
   } catch (e) { /* on part de zéro */ }
-  $("compte-info").textContent = "Mode démo : données gardées sur cet appareil seulement.";
+  texteCompte = "Mode démo : sur cet appareil seulement";
   chargeAstuces = chargeDonnees = true;
   majSynchro();
   verifierJour();
@@ -194,7 +197,7 @@ function demarrerFirebase() {
   onAuthStateChanged(auth, user => {
     if (!user) { montrer("connexion"); return; }
     uid = user.uid;
-    $("compte-info").textContent = `Connecté : ${user.displayName || user.email}`;
+    texteCompte = `Connecté : ${user.displayName || user.email}`;
 
     // Données générales (catégories, astuce du jour)
     onSnapshot(refDonnees(), { includeMetadataChanges: true }, snap => {
@@ -280,7 +283,7 @@ window.addEventListener("offline", majSynchro);
 function verifierJour() {
   if (!chargeAstuces || !chargeDonnees) return;
   const j = donnees.jour;
-  if (j && j.date === aujourdhui() && astuces.has(j.id)) return; // déjà choisie aujourd'hui
+  if (j && j.date === jourAstuce() && astuces.has(j.id)) return; // déjà choisie aujourd'hui
   const pioche = [...astuces.values()].filter(a => !a.connue);
   if (!pioche.length) return;
   let pasVues = pioche.filter(a => !a.vue);
@@ -293,12 +296,12 @@ function verifierJour() {
   const choisie = pasVues[Math.floor(Math.random() * pasVues.length)];
   choisie.vue = true;
   ecrireAstuce(choisie);
-  donnees.jour = { date: aujourdhui(), id: choisie.id };
+  donnees.jour = { date: jourAstuce(), id: choisie.id };
   sauverDonnees();
 }
 const astuceDuJour = () => {
   const j = donnees.jour;
-  return j && j.date === aujourdhui() ? astuces.get(j.id) : null;
+  return j && j.date === jourAstuce() ? astuces.get(j.id) : null;
 };
 
 // ---------- 4. Navigation ----------
@@ -312,7 +315,7 @@ function retour() { if (aNavigue) history.back(); else location.replace("#"); }
 
 // Réglages, Thème et Catégories sont des fenêtres posées sur l'écran principal :
 // quand l'une d'elles est ouverte, l'écran principal reste visible derrière.
-const MODALES = ["reglages", "theme", "categories"];
+const MODALES = ["reglages", "categories"];
 function montrer(nom) {
   document.querySelectorAll(".ecran").forEach(e => {
     const n = e.id.slice(6); // « ecran-reglages » -> « reglages »
@@ -345,7 +348,6 @@ function router() {
     fermerVoile();
     afficherAccueil();
     if (h === "reglages") afficherReglages();
-    else if (h === "theme") afficherTheme();
     else afficherCategories();
     montrer(h);
   }
@@ -451,6 +453,7 @@ function afficherAccueil() {
   const mots = simplifier(recherche).split(/\s+/).filter(Boolean);
   const liste = [...astuces.values()]
     .filter(x => filtre === "tout" || (filtre === "favoris" ? x.favori : x.cat === filtre))
+    .filter(x => !reglages.cacherConnues || !x.connue)
     .filter(x => { const t = simplifier(x.titre + " " + x.texte); return mots.every(m => t.includes(m)); })
     .sort((x, y) => y.cree - x.cree);
   $("liste").innerHTML = !astuces.size ? "" : !liste.length ? `<div class="aucun">Aucun résultat</div>` :
@@ -481,7 +484,7 @@ function afficherFiche(a) {
   $("voile").className = "voile centre";
   $("voile").innerHTML = `<div class="fenetre-c fiche ${deja ? "deja" : ""}" data-id="${a.id}" role="dialog" aria-label="${echapper(a.titre)}">
     <div class="fhd">
-      ${src ? `<button class="vignette" data-action="image" data-id="${a.id}" aria-label="Voir l'image en grand"><img src="${echapper(src)}" alt="" onerror="this.remove()"></button>` : ""}
+      ${src && reglages.images !== "grande" ? `<button class="vignette" data-action="image" data-id="${a.id}" aria-label="Voir l'image en grand"><img src="${echapper(src)}" alt="" onerror="this.remove()"></button>` : ""}
       <div class="fhd-txt"><h2>${echapper(a.titre)}</h2>${etiquettes}</div>
       <div class="menu-wrap">
         <button class="btn-icone" data-action="menu" aria-label="Plus d'actions">${icone("dots")}</button>
@@ -492,6 +495,7 @@ function afficherFiche(a) {
       </div>
       <button class="btn-icone" data-action="fermer" aria-label="Fermer">${icone("x")}</button>
     </div>
+    ${src && reglages.images === "grande" ? `<button class="image-grande" data-action="image" data-id="${a.id}" aria-label="Voir l'image en grand"><img src="${echapper(src)}" alt="" onerror="this.parentNode.remove()"></button>` : ""}
     ${a.texte ? `<p class="texte">${echapper(a.texte)}</p>` : ""}
     ${htmlLien(a)}
     ${htmlBoutons(a)}
@@ -627,15 +631,43 @@ async function reduirePhoto(fichier) {
 
 // --- Réglages ---
 const NOMS_THEME = { auto: "Auto", clair: "Clair", sombre: "Sombre" };
+// Écran dessiné par reglages-communs.js (même ordre partout), avec les classes de LPT
+ReglagesCommuns.init({
+  appli: NOM_APPLI, nom: "LPT", version: VERSION,
+  classes: { titre: "sect", groupe: "groupe", ligne: "reg", valeur: "val", segments: "seg", boutons: "deux", bouton: "btn",
+    panneau: "fenetre-c", tete: "fhd", teteTitre: "titre", retour: "btn-icone" },
+  classeEcran: "modale",
+  icone: nom => nom === "chevron" ? icone("chevron-right") : "",
+  theme: { lire: () => reglages.theme, changer: v => { changerReglage("theme", v); window.appliquerTheme(v); } },
+  notes: () => NotesIdees.ouvrir(donnees.idees, texte => { donnees.idees = texte; sauverDonnees(); }),
+  excel: { exporter: exporterExcel, importer: () => $("fichier-import").click() },
+  compte: { info: () => texteCompte, synchro: $("bloc-synchro"), deconnecter: MODE_DEMO ? null : () => {
+    if (confirm("Se déconnecter ? Tes astuces restent en sécurité dans ton compte.")) signOut(auth).then(() => location.reload());
+  } },
+  reinit: { cles: [CLE_REGLAGES] },
+  pret: () => MODE_DEMO || !!uid,
+  apres: majSynchro
+});
+const regl = (cle, apres = afficherAccueil) => ({ lire: () => reglages[cle], changer: v => { changerReglage(cle, v); apres(); } });
 function afficherReglages() {
-  $("version").textContent = VERSION;
-  $("theme-actuel").textContent = NOMS_THEME[reglages.theme] || "Auto";
-  document.querySelectorAll("[data-anim-choix]").forEach(b => b.setAttribute("aria-pressed", b.dataset.animChoix === reglages.animations));
-  document.querySelectorAll("[data-style-choix]").forEach(b => b.setAttribute("aria-pressed", b.dataset.styleChoix === reglages.style));
-  $("resume-categories").textContent = donnees.categories.map(c => c.emoji).join(" ");
-  $("btn-deconnexion").hidden = MODE_DEMO;
   $("compteur").innerHTML = compteurHTML();
-  majSynchro();
+  if ($("reglages-communs").contains(document.activeElement)) return;
+  ReglagesCommuns.dessiner($("reglages-communs"), {
+    avant: [{ titre: "Astuces", lignes: [
+      { nom: "Catégories", valeur: donnees.categories.map(c => c.emoji).join(" "), ouvrir: () => aller("categories") },
+      { nom: "Nouvelle astuce", choix: [["0", "À minuit"], ["6", "À 6 h"]], ...regl("changement", () => { verifierJour(); afficherAccueil(); }) },
+      { nom: "Cacher les connues", interrupteur: true, ...regl("cacherConnues") },
+      { nom: "Images", choix: [["petite", "Petites"], ["grande", "Grandes"]], ...regl("images", () => {}) }
+    ] }],
+    affichage: [
+      { nom: "Style", choix: [["journal", "Journal"], ["pioche", "Pioche"]], ...regl("style", () => window.appliquerStyle(reglages.style)) },
+      { nom: "Animations", choix: [["completes", "Complètes"], ["simples", "Simples"]], ...regl("animations", appliquerAnimations) }
+    ],
+    donnees: [
+      { element: $("compteur") },
+      { boutons: [["Tout effacer", toutEffacer, "", "danger"]] }
+    ]
+  });
 }
 // Compteur (comme Médiathèque) : astuces par catégorie, images gardées, poids des données
 // et part de l'espace gratuit de Firebase (1 Go pour Firestore)
@@ -653,9 +685,6 @@ function compteurHTML() {
     ${liste.length ? `<div class="reg"><span class="resume">${parCat}</span></div>` : ""}
     <div class="reg"><span>Images</span><span class="val">${photos} photo${photos > 1 ? "s" : ""} · ${web} du web</span></div>
     <div class="reg"><span>Poids</span><span class="val">${poids} · ${partTexte} de l'espace gratuit</span></div>`;
-}
-function afficherTheme() {
-  document.querySelectorAll("[data-theme-choix]").forEach(b => b.setAttribute("aria-pressed", b.dataset.themeChoix === reglages.theme));
 }
 function afficherCategories() {
   // Ne pas redessiner pendant qu'on tape dans un champ (sinon le curseur saute)
@@ -767,7 +796,7 @@ $("btn-ajouter").addEventListener("click", () => aller("nouvelle"));
 
 // Réglages › Données › « Tout effacer » : efface toutes les astuces (pour repartir de zéro
 // après mes essais). Les catégories et les notes restent. « Annuler » remet tout.
-$("btn-tout-effacer").addEventListener("click", () => {
+function toutEffacer() {
   if (!astuces.size) { afficherToast("Aucune astuce à effacer", null); return; }
   const n = astuces.size;
   if (!confirm(`Effacer les ${n} astuce${n > 1 ? "s" : ""} ? Les catégories et les notes restent.`)) return;
@@ -779,7 +808,7 @@ $("btn-tout-effacer").addEventListener("click", () => {
   afficherToast(`${n} astuce${n > 1 ? "s" : ""} effacée${n > 1 ? "s" : ""}`, () => {
     ecrireAstuces(avant); donnees.jour = avantJour; sauverDonnees(); router();
   });
-});
+}
 
 // ---------- Visionneuse : image en plein écran ----------
 // Pincer (deux doigts) ou double-toucher pour zoomer, glisser pour se déplacer dans l'image
@@ -871,9 +900,6 @@ document.addEventListener("keydown", e => {
   if (!$("visionneuse").hidden || fenetreOuverte()) retour();
 });
 $("btn-connexion").addEventListener("click", seConnecter);
-$("btn-deconnexion").addEventListener("click", () => {
-  if (confirm("Se déconnecter ? Tes astuces restent en sécurité dans ton compte.")) signOut(auth).then(() => location.reload());
-});
 $("recherche").addEventListener("input", e => { recherche = e.target.value; afficherAccueil(); });
 
 // Photo choisie (ou prise) : on la réduit avant de la garder
@@ -928,33 +954,10 @@ document.addEventListener("keydown", e => {
 });
 
 // Thème et animations (réglages de cet appareil)
-$("choix-theme").addEventListener("click", e => {
-  const b = e.target.closest("[data-theme-choix]");
-  if (!b) return;
-  changerReglage("theme", b.dataset.themeChoix);
-  window.appliquerTheme(b.dataset.themeChoix);
-  afficherTheme();
-});
 function appliquerAnimations() {
   document.documentElement.dataset.anim = reglages.animations;
 }
 appliquerAnimations();
-$("choix-animations").addEventListener("click", e => {
-  const b = e.target.closest("[data-anim-choix]");
-  if (!b) return;
-  changerReglage("animations", b.dataset.animChoix);
-  appliquerAnimations();
-  afficherReglages();
-});
-// Choix du style (Journal / Pioche) : gardé sur cet appareil, appliqué tout de suite
-$("choix-style").addEventListener("click", e => {
-  const b = e.target.closest("[data-style-choix]");
-  if (!b) return;
-  changerReglage("style", b.dataset.styleChoix);
-  window.appliquerStyle(b.dataset.styleChoix);
-  afficherReglages();
-});
-
 $("btn-ajout-categorie").addEventListener("click", () => {
   const c = { id: nouvelId(), nom: "Nouvelle", emoji: "📌" };
   donnees.categories.push(c);
@@ -1000,7 +1003,8 @@ const COLONNES = [
 const ouiNon = v => v ? "Oui" : "";
 const dateTexte = ms => ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 10) : "";
 
-$("btn-export").addEventListener("click", async () => {
+// Appelé par Réglages › Données (et le rappel de sauvegarde) : true si le fichier est parti
+async function exporterExcel() {
   try {
     const ExcelJS = await chargerExcelJS();
     const classeur = new ExcelJS.Workbook();
@@ -1017,12 +1021,13 @@ $("btn-export").addEventListener("click", async () => {
       { header: "Catégorie", key: "nom", width: 20 }
     ], donnees.categories.map(c => ({ emoji: c.emoji, nom: c.nom })));
     await telechargerClasseur(classeur, NOM_APPLI);
+    return true;
   } catch (err) {
     afficherToast("Export impossible : " + err.message, null);
+    return false;
   }
-});
+}
 
-$("btn-import").addEventListener("click", () => $("fichier-import").click());
 $("fichier-import").addEventListener("change", async e => {
   const fichier = e.target.files[0];
   e.target.value = ""; // pour pouvoir réimporter le même fichier plus tard
@@ -1115,7 +1120,6 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") { verifierJour(); rafraichir(); }
 });
 
-$("version").textContent = VERSION;
 // Sous le titre : la date du jour, ex. « vendredi 7 novembre » (remise à jour au retour sur l'appli)
 const majDate = () => { $("date-du-jour").textContent = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); };
 majDate();
@@ -1123,8 +1127,3 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 lirePartage();
 if (MODE_DEMO) demarrerDemo(); else demarrerFirebase();
 
-// Réglages › Notes : bloc-notes libre pour mes idées d'amélioration (module notes-idees.js).
-// Enregistré avec les autres données, donc synchronisé entre le téléphone et le PC.
-$("ouvrir-notes").addEventListener("click", () => {
-  NotesIdees.ouvrir(donnees.idees, texte => { donnees.idees = texte; sauverDonnees(); });
-});

@@ -18,14 +18,14 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  doc, collection, onSnapshot, setDoc, writeBatch, serverTimestamp
+  doc, collection, onSnapshot, setDoc, updateDoc, writeBatch, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur, lireFeuille } from "./excel-style.js";
 
 // ---------- 1. Réglages de base et données ----------
 
-const VERSION = "v0.4.2";
+const VERSION = "v0.4.3";
 const NOM_APPLI = "app-lpt";   // nom du dossier dans Firestore et des fichiers Excel
 
 // Une astuce = { id, titre, texte, cat, lien, image, photo, favori, connue, vue, cree }
@@ -164,7 +164,8 @@ function effacerAstuces(ids) {
 let videHorsLigne = false;  // 1er lancement sans réseau : réglages pas encore reçus
 function sauverDonnees() {
   if (MODE_DEMO) { sauverDemo(); return; }
-  if (videHorsLigne) return;   // écraserait mes vrais réglages au retour du réseau
+  // écraserait mes vrais réglages
+  if (videHorsLigne || !chargeDonnees) { afficherToast(navigator.onLine ? "Chargement : réessaie dans un instant" : "Hors ligne : attends le réseau pour modifier", null); return; }
   setDoc(refDonnees(), { ...donnees, maj: serverTimestamp() }).catch(erreurEcriture);
 }
 
@@ -215,6 +216,7 @@ function demarrerFirebase() {
         } else {
           videHorsLigne = false; GardeFiche.horsLigne(false);
           donnees = normaliserDonnees({});
+          chargeDonnees = true;
           sauverDonnees();
         }
       } else {
@@ -280,24 +282,37 @@ window.addEventListener("offline", majSynchro);
 // on remélange tout et un nouveau tour commence.
 // Les astuces « Je la connais » ne sont jamais tirées.
 // Le choix du jour est enregistré : le tel et le PC montrent la même astuce toute la journée.
+// Piège : tourne tout seul au lancement, souvent sur la copie locale périmée. Donc n'écrire que « jour » et « vue »
+// (jamais donnees ni l'astuce entières : ça remettait les vieilles catégories / notes), et en ligne attendre le serveur
+// (l'autre appareil a peut-être déjà tiré). choixJour : même astuce affichée entre-temps.
+let choixJour = null, choixAEcrire = false;
 function verifierJour() {
   if (!chargeAstuces || !chargeDonnees) return;
   const j = donnees.jour;
-  if (j && j.date === jourAstuce() && astuces.has(j.id)) return; // déjà choisie aujourd'hui
+  if (j && j.date === jourAstuce() && astuces.has(j.id) && !(choixAEcrire && j.id === choixJour.id)) return; // déjà choisie aujourd'hui
   const pioche = [...astuces.values()].filter(a => !a.connue);
   if (!pioche.length) return;
-  let pasVues = pioche.filter(a => !a.vue);
-  if (!pasVues.length) {
-    // Tour terminé : on remet tout dans la pioche
-    pioche.forEach(a => { a.vue = false; });
-    ecrireAstuces(pioche);
-    pasVues = pioche;
+  const pasVues = pioche.filter(a => !a.vue);
+  if (!choixJour || choixJour.date !== jourAstuce() || !pioche.some(a => a.id === choixJour.id)) {
+    const l = pasVues.length ? pasVues : pioche;
+    choixJour = { date: jourAstuce(), id: l[Math.floor(Math.random() * l.length)].id };
   }
-  const choisie = pasVues[Math.floor(Math.random() * pasVues.length)];
-  choisie.vue = true;
-  ecrireAstuce(choisie);
-  donnees.jour = { date: jourAstuce(), id: choisie.id };
-  sauverDonnees();
+  donnees.jour = { ...choixJour };
+  choixAEcrire = true;
+  if (!MODE_DEMO && navigator.onLine && (!metaDonnees || metaDonnees.fromCache || !metaAstuces || metaAstuces.fromCache)) return;
+  choixAEcrire = false;
+  if (!pasVues.length) marquerVues(pioche, false);   // tour terminé : on remet tout dans la pioche
+  marquerVues([astuces.get(choixJour.id)], true);
+  if (MODE_DEMO) { sauverDemo(); return; }
+  if (videHorsLigne) return;
+  setDoc(refDonnees(), { jour: donnees.jour, maj: serverTimestamp() }, { merge: true }).catch(erreurEcriture);
+}
+// updateDoc : une astuce supprimée ailleurs n'est pas recréée à moitié (refus sans conséquence)
+function marquerVues(liste, vue) {
+  liste.forEach(a => {
+    a.vue = vue;
+    if (!MODE_DEMO) updateDoc(refAstuce(a.id), { vue, maj: serverTimestamp() }).catch(e => console.warn("vue", a.id, e));
+  });
 }
 const astuceDuJour = () => {
   const j = donnees.jour;
@@ -639,7 +654,8 @@ ReglagesCommuns.init({
   classeEcran: "modale",
   icone: nom => nom === "chevron" ? icone("chevron-right") : "",
   theme: { lire: () => reglages.theme, changer: v => { changerReglage("theme", v); window.appliquerTheme(v); } },
-  notes: () => NotesIdees.ouvrir(donnees.idees, texte => { donnees.idees = texte; sauverDonnees(); }),
+  // pas ouvert à vide hors ligne : la suite de la frappe remplacerait les vraies notes au retour du réseau
+  notes: () => { if (videHorsLigne) sauverDonnees(); else NotesIdees.ouvrir(donnees.idees, texte => { donnees.idees = texte; sauverDonnees(); }); },
   excel: { exporter: exporterExcel, importer: () => $("fichier-import").click() },
   compte: { info: () => texteCompte, synchro: $("bloc-synchro"), deconnecter: MODE_DEMO ? null : () => {
     if (confirm("Se déconnecter ? Tes astuces restent en sécurité dans ton compte.")) signOut(auth).then(() => location.reload());

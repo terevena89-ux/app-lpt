@@ -1,5 +1,9 @@
 # LPT — journal des nouveautés
 
+## 0.4.3 — 2026-12-23
+- Corrigé : le tirage de l’astuce du jour pouvait remettre d’anciennes catégories et d’anciennes notes. Il n’enregistre plus que l’astuce du jour.
+- Hors ligne au tout premier lancement : les réglages et les notes ne s’enregistrent pas avant d’avoir reçu les vrais, et l’appli le dit.
+
 ## 0.4.2 — 2026-12-18
 - Réglages dans l’ordre commun à toutes mes applis : Astuces, puis Affichage › Données › Compte › À propos.
 - Astuces : nouvelle astuce du jour à minuit ou à 6 h, cacher les astuces « Je la connais » de la liste, images Petites (vignette) ou Grandes (toute la largeur de la fiche).

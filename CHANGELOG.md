@@ -1,5 +1,8 @@
 # LPT — journal des nouveautés
 
+## 0.4.4 — 2026-12-26
+- Corrigé : l’appli ne s’ouvrait plus sans réseau après la mise à jour d’une autre appli. Chacune ne supprime plus que ses propres anciennes copies.
+
 ## 0.4.3 — 2026-12-23
 - Corrigé : le tirage de l’astuce du jour pouvait remettre d’anciennes catégories et d’anciennes notes. Il n’enregistre plus que l’astuce du jour.
 - Hors ligne au tout premier lancement : les réglages et les notes ne s’enregistrent pas avant d’avoir reçu les vrais, et l’appli le dit.
